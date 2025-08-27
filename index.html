@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explorateur Complet du Système Solaire 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(ellipse at center, #1a1a3e 0%, #0c0c2e 50%, #000 100%);
+            overflow: hidden;
+            color: white;
+        }
+
+        #canvas {
+            display: block;
+            cursor: grab;
+        }
+
+        #canvas:active {
+            cursor: grabbing;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: auto;
+            max-width: 320px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: auto;
+            max-width: 380px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .bottom-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px 25px;
+            border-radius: 50px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            pointer-events: auto;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .planet-button {
+            background: linear-gradient(135deg, #4a90e2, #357abd);
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+            margin: 2px;
+            min-width: 80px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .planet-button:hover {
+            background: linear-gradient(135deg, #357abd, #2968a3);
+            transform: translateY(-2px);
+        }
+
+        .planet-button.active {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .speed-slider {
+            width: 120px;
+            height: 5px;
+            border-radius: 5px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .speed-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #4a90e2;
+            cursor: pointer;
+        }
+
+        .info-section {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .info-section:last-child {
+            border-bottom: none;
+        }
+
+        .info-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #4a90e2;
+            margin-bottom: 10px;
+        }
+
+        .info-item {
+            margin: 8px 0;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .distance-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .distance-item {
+            background: rgba(74, 144, 226, 0.15);
+            padding: 8px;
+            border-radius: 6px;
+            border-left: 3px solid #4a90e2;
+            font-size: 11px;
+        }
+
+        .orbit-toggle {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .orbit-toggle:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .orbit-toggle.active {
+            background: #4a90e2;
+            border-color: #4a90e2;
+        }
+
+        .scale-info {
+            background: rgba(255, 193, 7, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+            margin: 10px 0;
+            font-size: 12px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin-bottom: 15px;
+            color: #4a90e2;
+        }
+
+        h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #87ceeb;
+        }
+
+        .planet-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            margin: 10px 0;
+        }
+
+        .zoom-controls {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
+        .zoom-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .zoom-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div class="ui-overlay">
+        <div class="control-panel">
+            <h1>🚀 Système Solaire</h1>
+            
+            <div class="scale-info">
+                ⚠️ <strong>Échelle adaptée:</strong> Les distances et tailles sont proportionnelles mais ajustées pour la visualisation.
+            </div>
+            
+            <h3>🌍 Planètes</h3>
+            <div class="planet-grid">
+                <button class="planet-button" onclick="focusOnPlanet('mercury')">☿️ Mercure</button>
+                <button class="planet-button" onclick="focusOnPlanet('venus')">♀️ Vénus</button>
+                <button class="planet-button" onclick="focusOnPlanet('earth')">🌍 Terre</button>
+                <button class="planet-button" onclick="focusOnPlanet('mars')">🔴 Mars</button>
+                <button class="planet-button" onclick="focusOnPlanet('jupiter')">🪐 Jupiter</button>
+                <button class="planet-button" onclick="focusOnPlanet('saturn')">🪐 Saturne</button>
+                <button class="planet-button" onclick="focusOnPlanet('uranus')">🔵 Uranus</button>
+                <button class="planet-button" onclick="focusOnPlanet('neptune')">🔵 Neptune</button>
+            </div>
+            
+            <button class="planet-button" onclick="resetView()" style="width: 100%; margin-top: 10px;">🌌 Vue d'ensemble</button>
+            
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="zoomIn()">🔍 Zoom +</button>
+                <button class="zoom-btn" onclick="zoomOut()">🔍 Zoom -</button>
+                <button class="zoom-btn" onclick="autoZoom()">📏 Auto</button>
+            </div>
+            
+            <div class="speed-control">
+                <span>Vitesse:</span>
+                <input type="range" class="speed-slider" min="0" max="10" value="2" step="0.5" onchange="updateSpeed(this.value)">
+                <span id="speedDisplay">2x</span>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <div class="info-section">
+                <div class="info-title">📍 <span id="selectedObject">Soleil</span></div>
+                <div id="objectDescription">Notre étoile, source de toute vie dans le système solaire</div>
+            </div>
+            
+            <div class="info-section">
+                <div class="info-title">📏 Distance du Soleil</div>
+                <div id="solarDistance" class="distance-item">0 km (centre du système)</div>
+            </div>
+            
+            <div class="info-section">
+                <div class="info-title">📊 Propriétés</div>
+                <div id="objectProperties">
+                    <div class="info-item"><strong>Diamètre:</strong> 1 392 700 km</div>
+                    <div class="info-item"><strong>Masse:</strong> 1,989 × 10³⁰ kg</div>
+                    <div class="info-item"><strong>Température:</strong> 5 778 K (surface)</div>
+                    <div class="info-item"><strong>Composition:</strong> 73% H, 25% He</div>
+                </div>
+            </div>
+            
+            <div class="info-section">
+                <div class="info-title">🎓 Fait intéressant</div>
+                <div id="educationalFact">
+                    Le Soleil contient 99,86% de toute la masse du système solaire ! Il est si massif qu'il pourrait contenir environ 1,3 million de Terres. Sa gravité maintient toutes les planètes en orbite.
+                </div>
+            </div>
+            
+            <div class="info-section">
+                <div class="info-title">🌍 Distances comparatives</div>
+                <div class="distance-grid" id="distanceComparisons">
+                    <!-- Rempli dynamiquement -->
+                </div>
+            </div>
+        </div>
+
+        <div class="bottom-controls">
+            <button class="orbit-toggle" onclick="toggleOrbits()" id="orbitBtn">Orbites</button>
+            <button class="orbit-toggle" onclick="toggleAnimation()" id="animBtn">⏸️ Pause</button>
+            <button class="orbit-toggle" onclick="toggleLabels()" id="labelBtn">Étiquettes</button>
+            <button class="orbit-toggle" onclick="toggleDistanceLines()" id="distanceBtn">Distances</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Configuration du canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Variables de contrôle
+        let camera = { x: 0, y: 0, zoom: 0.3, targetX: 0, targetY: 0, targetZoom: 0.3 };
+        let mouse = { x: 0, y: 0, down: false, lastX: 0, lastY: 0 };
+        let animationSpeed = 2;
+        let showOrbits = true;
+        let showLabels = true;
+        let showDistanceLines = false;
+        let isAnimating = true;
+        let time = 0;
+        let selectedPlanet = 'sun';
+
+        // Données réalistes des planètes (distances en UA converties en pixels, tailles ajustées)
+        const celestialBodies = {
+            sun: {
+                name: 'Soleil',
+                emoji: '☀️',
+                radius: 25,
+                color: '#ffd700',
+                orbitRadius: 0,
+                orbitSpeed: 0,
+                angle: 0,
+                realDistance: 0, // UA
+                info: {
+                    diameter: '1 392 700 km',
+                    mass: '1,989 × 10³⁰ kg',
+                    temperature: '5 778 K (surface)',
+                    composition: '73% H, 25% He',
+                    fact: 'Le Soleil contient 99,86% de toute la masse du système solaire ! Il est si massif qu\'il pourrait contenir environ 1,3 million de Terres. Sa gravité maintient toutes les planètes en orbite.'
+                }
+            },
+            mercury: {
+                name: 'Mercure',
+                emoji: '☿️',
+                radius: 6,
+                color: '#8c7853',
+                orbitRadius: 80,
+                orbitSpeed: 0.08,
+                angle: 0,
+                realDistance: 0.39, // UA
+                info: {
+                    diameter: '4 879 km',
+                    mass: '3,30 × 10²³ kg',
+                    orbital_period: '88 jours',
+                    orbital_speed: '47,87 km/s',
+                    surface_temp: '167°C (moyenne)',
+                    theoretical_temp: '179°C',
+                    temp_range: '-173°C à 427°C',
+                    fact: 'Mercure est la planète la plus rapide du système solaire, complétant son orbite en seulement 88 jours terrestres. Ses températures varient de -173°C la nuit à 427°C le jour !'
+                }
+            },
+            venus: {
+                name: 'Vénus',
+                emoji: '♀️',
+                radius: 9,
+                color: '#ffc649',
+                orbitRadius: 120,
+                orbitSpeed: 0.06,
+                angle: Math.PI * 0.3,
+                realDistance: 0.72, // UA
+                info: {
+                    diameter: '12 104 km',
+                    mass: '4,87 × 10²⁴ kg',
+                    orbital_period: '225 jours',
+                    orbital_speed: '35,02 km/s',
+                    surface_temp: '462°C',
+                    theoretical_temp: '46°C',
+                    temp_range: '462°C (uniforme)',
+                    fact: 'Vénus est la planète la plus chaude du système solaire avec 462°C en surface ! Son atmosphère dense crée un effet de serre extrême. Elle tourne aussi dans le sens inverse des autres planètes.'
+                }
+            },
+            earth: {
+                name: 'Terre',
+                emoji: '🌍',
+                radius: 10,
+                color: '#4a90e2',
+                orbitRadius: 160,
+                orbitSpeed: 0.05,
+                angle: Math.PI * 0.6,
+                realDistance: 1.0, // UA
+                info: {
+                    diameter: '12 742 km',
+                    mass: '5,97 × 10²⁴ kg',
+                    orbital_period: '365,25 jours',
+                    orbital_speed: '29,78 km/s',
+                    surface_temp: '15°C (moyenne)',
+                    theoretical_temp: '-18°C',
+                    temp_range: '-89°C à 58°C',
+                    fact: 'La Terre est la seule planète connue abritant la vie ! Son champ magnétique nous protège des radiations solaires, et sa distance parfaite du Soleil permet l\'eau liquide.'
+                }
+            },
+            mars: {
+                name: 'Mars',
+                emoji: '🔴',
+                radius: 8,
+                color: '#e74c3c',
+                orbitRadius: 220,
+                orbitSpeed: 0.04,
+                angle: Math.PI * 0.9,
+                realDistance: 1.52, // UA
+                info: {
+                    diameter: '6 779 km',
+                    mass: '6,39 × 10²³ kg',
+                    orbital_period: '687 jours',
+                    orbital_speed: '24,07 km/s',
+                    surface_temp: '-65°C (moyenne)',
+                    theoretical_temp: '-67°C',
+                    temp_range: '-143°C à 35°C',
+                    fact: 'Mars possède les plus grandes tempêtes de poussière du système solaire, pouvant durer des mois ! Olympus Mons, sa plus grande montagne, fait 21 km de haut.'
+                }
+            },
+            jupiter: {
+                name: 'Jupiter',
+                emoji: '🪐',
+                radius: 22,
+                color: '#d8ca9d',
+                orbitRadius: 350,
+                orbitSpeed: 0.02,
+                angle: Math.PI * 1.2,
+                realDistance: 5.20, // UA
+                info: {
+                    diameter: '139 820 km',
+                    mass: '1,90 × 10²⁷ kg',
+                    orbital_period: '12 ans',
+                    orbital_speed: '13,07 km/s',
+                    surface_temp: '-110°C (nuages)',
+                    theoretical_temp: '-110°C',
+                    temp_range: '-145°C à -110°C',
+                    fact: 'Jupiter est si massive qu\'elle protège les planètes intérieures en attirant les astéroïdes ! Sa Grande Tache Rouge est une tempête plus grande que la Terre qui dure depuis 400 ans.'
+                }
+            },
+            saturn: {
+                name: 'Saturne',
+                emoji: '🪐',
+                radius: 20,
+                color: '#fab27b',
+                orbitRadius: 480,
+                orbitSpeed: 0.015,
+                angle: Math.PI * 1.5,
+                realDistance: 9.58, // UA
+                info: {
+                    diameter: '116 460 km',
+                    mass: '5,68 × 10²⁶ kg',
+                    orbital_period: '29 ans',
+                    orbital_speed: '9,69 km/s',
+                    surface_temp: '-140°C (nuages)',
+                    theoretical_temp: '-139°C',
+                    temp_range: '-180°C à -140°C',
+                    fact: 'Saturne est moins dense que l\'eau ! Si on pouvait trouver un océan assez grand, elle flotterait. Ses anneaux sont composés de milliards de particules de glace et de roche.'
+                }
+            },
+            uranus: {
+                name: 'Uranus',
+                emoji: '🔵',
+                radius: 16,
+                color: '#4fd0e7',
+                orbitRadius: 620,
+                orbitSpeed: 0.01,
+                angle: Math.PI * 1.8,
+                realDistance: 19.22, // UA
+                info: {
+                    diameter: '50 724 km',
+                    mass: '8,68 × 10²⁵ kg',
+                    orbital_period: '84 ans',
+                    orbital_speed: '6,81 km/s',
+                    surface_temp: '-195°C (nuages)',
+                    theoretical_temp: '-197°C',
+                    temp_range: '-224°C à -195°C',
+                    fact: 'Uranus tourne sur le côté ! Son axe de rotation est incliné à 98°, probablement à cause d\'une collision ancienne. Ses saisons durent 21 ans terrestres chacune.'
+                }
+            },
+            neptune: {
+                name: 'Neptune',
+                emoji: '🔵',
+                radius: 15,
+                color: '#4169e1',
+                orbitRadius: 760,
+                orbitSpeed: 0.008,
+                angle: Math.PI * 2.1,
+                realDistance: 30.05, // UA
+                info: {
+                    diameter: '49 244 km',
+                    mass: '1,02 × 10²⁶ kg',
+                    orbital_period: '165 ans',
+                    orbital_speed: '5,43 km/s',
+                    surface_temp: '-200°C (nuages)',
+                    theoretical_temp: '-218°C',
+                    temp_range: '-218°C à -200°C',
+                    fact: 'Neptune a les vents les plus rapides du système solaire, atteignant 2 100 km/h ! Elle fut découverte grâce aux calculs mathématiques avant d\'être observée au télescope.'
+                }
+            }
+        };
+
+        // Gestion de la souris
+        canvas.addEventListener('mousedown', (e) => {
+            mouse.down = true;
+            mouse.lastX = e.clientX;
+            mouse.lastY = e.clientY;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (mouse.down) {
+                const deltaX = e.clientX - mouse.lastX;
+                const deltaY = e.clientY - mouse.lastY;
+                camera.targetX += deltaX / camera.zoom;
+                camera.targetY += deltaY / camera.zoom;
+                mouse.lastX = e.clientX;
+                mouse.lastY = e.clientY;
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            mouse.down = false;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomFactor = e.deltaY > 0 ? 0.9 : 1.1;
+            camera.targetZoom = Math.max(0.05, Math.min(3, camera.targetZoom * zoomFactor));
+        });
+
+        // Fonctions de contrôle
+        function updateSpeed(value) {
+            animationSpeed = parseFloat(value);
+            document.getElementById('speedDisplay').textContent = value + 'x';
+        }
+
+        function toggleOrbits() {
+            showOrbits = !showOrbits;
+            document.getElementById('orbitBtn').classList.toggle('active');
+        }
+
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            document.getElementById('animBtn').textContent = isAnimating ? '⏸️ Pause' : '▶️ Play';
+        }
+
+        function toggleLabels() {
+            showLabels = !showLabels;
+            document.getElementById('labelBtn').classList.toggle('active');
+        }
+
+        function toggleDistanceLines() {
+            showDistanceLines = !showDistanceLines;
+            document.getElementById('distanceBtn').classList.toggle('active');
+        }
+
+        function zoomIn() {
+            camera.targetZoom = Math.min(3, camera.targetZoom * 1.5);
+        }
+
+        function zoomOut() {
+            camera.targetZoom = Math.max(0.05, camera.targetZoom / 1.5);
+        }
+
+        function autoZoom() {
+            camera.targetZoom = 0.3;
+            camera.targetX = 0;
+            camera.targetY = 0;
+        }
+
+        function focusOnPlanet(planetName) {
+            selectedPlanet = planetName;
+            const planet = celestialBodies[planetName];
+            
+            if (planetName === 'sun') {
+                camera.targetX = 0;
+                camera.targetY = 0;
+                camera.targetZoom = 1.5;
+            } else {
+                const x = Math.cos(planet.angle) * planet.orbitRadius;
+                const y = Math.sin(planet.angle) * planet.orbitRadius;
+                
+                camera.targetX = -x;
+                camera.targetY = -y;
+                camera.targetZoom = Math.max(0.8, 2 - planet.orbitRadius / 400);
+            }
+            
+            updateInfoPanel(planetName);
+            
+            // Mettre à jour les boutons
+            document.querySelectorAll('.planet-button').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function resetView() {
+            camera.targetX = 0;
+            camera.targetY = 0;
+            camera.targetZoom = 0.3;
+            selectedPlanet = 'sun';
+            updateInfoPanel('sun');
+            
+            document.querySelectorAll('.planet-button').forEach(btn => btn.classList.remove('active'));
+        }
+
+        function updateInfoPanel(planetName) {
+            const planet = celestialBodies[planetName];
+            document.getElementById('selectedObject').textContent = planet.name;
+            
+            // Distance du Soleil
+            const distanceElement = document.getElementById('solarDistance');
+            if (planetName === 'sun') {
+                distanceElement.textContent = '0 km (centre du système)';
+                distanceElement.className = 'distance-item';
+            } else {
+                const distanceAU = planet.realDistance;
+                const distanceKm = distanceAU * 149597870.7;
+                const distanceBillionKm = (distanceKm / 1000000000).toFixed(3);
+                
+                distanceElement.innerHTML = `<strong>${distanceAU} UA</strong><br>${distanceBillionKm} milliards km<br>${parseInt(distanceKm).toLocaleString()} km`;
+                distanceElement.className = 'distance-item';
+            }
+            
+            // Propriétés
+            const properties = document.getElementById('objectProperties');
+            if (planetName === 'sun') {
+                properties.innerHTML = `
+                    <div class="info-item"><strong>Diamètre:</strong> ${planet.info.diameter}</div>
+                    <div class="info-item"><strong>Masse:</strong> ${planet.info.mass}</div>
+                    <div class="info-item"><strong>Température:</strong> ${planet.info.temperature}</div>
+                    <div class="info-item"><strong>Composition:</strong> ${planet.info.composition}</div>
+                `;
+            } else {
+                properties.innerHTML = `
+                    <div class="info-item"><strong>Diamètre:</strong> ${planet.info.diameter}</div>
+                    <div class="info-item"><strong>Masse:</strong> ${planet.info.mass}</div>
+                    <div class="info-item"><strong>Période orbitale:</strong> ${planet.info.orbital_period}</div>
+                    <div class="info-item"><strong>Vitesse orbitale:</strong> ${planet.info.orbital_speed}</div>
+                    <div class="info-item"><strong>Température réelle:</strong> ${planet.info.surface_temp}</div>
+                    <div class="info-item"><strong>Température théorique:</strong> ${planet.info.theoretical_temp}</div>
+                    <div class="info-item"><strong>Plage de température:</strong> ${planet.info.temp_range}</div>
+                `;
+            }
+            
+            document.getElementById('educationalFact').textContent = planet.info.fact;
+            
+            // Comparaisons de distances
+            updateDistanceComparisons(planetName);
+        }
+
+        function updateDistanceComparisons(currentPlanet) {
+            const container = document.getElementById('distanceComparisons');
+            container.innerHTML = '';
+            
+            const planets = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+            
+            planets.forEach(planetName => {
+                if (planetName !== currentPlanet) {
+                    const planet = celestialBodies[planetName];
+                    const div = document.createElement('div');
+                    div.className = 'distance-item';
+                    
+                    const distanceKm = planet.realDistance * 149597870.7;
+                    const distanceBillionKm = (distanceKm / 1000000000).toFixed(3);
+                    const distanceText = `${planet.realDistance} UA<br>${distanceBillionKm} Md km`;
+                    
+                    div.innerHTML = `<strong>${planet.emoji} ${planet.name}</strong><br>${distanceText}`;
+                    container.appendChild(div);
+                }
+            });
+        }
+
+        // Fonction de rendu
+        function render() {
+            // Interpolation douce de la caméra
+            camera.x += (camera.targetX - camera.x) * 0.1;
+            camera.y += (camera.targetY - camera.y) * 0.1;
+            camera.zoom += (camera.targetZoom - camera.zoom) * 0.1;
+            
+            // Effacer le canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Dessiner les étoiles de fond
+            drawStars();
+            
+            // Sauvegarder le contexte
+            ctx.save();
+            
+            // Appliquer les transformations de la caméra
+            ctx.translate(canvas.width / 2 + camera.x, canvas.height / 2 + camera.y);
+            ctx.scale(camera.zoom, camera.zoom);
+            
+            // Dessiner les orbites si activées
+            if (showOrbits) {
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.lineWidth = 1;
+                
+                Object.keys(celestialBodies).forEach(key => {
+                    const body = celestialBodies[key];
+                    if (body.orbitRadius > 0) {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, body.orbitRadius, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                });
+            }
+            
+            // Dessiner les lignes de distance si activées
+            if (showDistanceLines && selectedPlanet !== 'sun') {
+                const selectedBody = celestialBodies[selectedPlanet];
+                const selectedX = Math.cos(selectedBody.angle) * selectedBody.orbitRadius;
+                const selectedY = Math.sin(selectedBody.angle) * selectedBody.orbitRadius;
+                
+                ctx.strokeStyle = 'rgba(255, 255, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(selectedX, selectedY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                // Afficher la distance
+                ctx.fillStyle = 'yellow';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${selectedBody.realDistance} UA`, selectedX / 2, selectedY / 2 - 10);
+            }
+            
+            // Mettre à jour et dessiner les corps célestes
+            Object.keys(celestialBodies).forEach(key => {
+                const body = celestialBodies[key];
+                
+                // Mettre à jour l'angle si l'animation est active
+                if (isAnimating && body.orbitSpeed > 0) {
+                    body.angle += body.orbitSpeed * animationSpeed * 0.01;
+                }
+                
+                let x, y;
+                if (key === 'sun') {
+                    x = 0;
+                    y = 0;
+                } else {
+                    x = Math.cos(body.angle) * body.orbitRadius;
+                    y = Math.sin(body.angle) * body.orbitRadius;
+                }
+                
+                // Dessiner le corps céleste
+                ctx.fillStyle = body.color;
+                ctx.beginPath();
+                ctx.arc(x, y, body.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Effet de brillance pour le Soleil
+                if (key === 'sun') {
+                    const gradient = ctx.createRadialGradient(x, y, 0, x, y, body.radius * 2);
+                    gradient.addColorStop(0, 'rgba(255, 215, 0, 0.8)');
+                    gradient.addColorStop(0.5, 'rgba(255, 215, 0, 0.3)');
+                    gradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(x, y, body.radius * 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                // Anneaux de Saturne
+                if (key === 'saturn') {
+                    ctx.strokeStyle = 'rgba(250, 178, 123, 0.7)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(x, y, body.radius + 8, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(x, y, body.radius + 12, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                // Surbrillance pour la planète sélectionnée
+                if (key === selectedPlanet) {
+                    ctx.strokeStyle = '#ffff00';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(x, y, body.radius + 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                // Dessiner l'étiquette
+                if (showLabels) {
+                    ctx.fillStyle = 'white';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(`${body.emoji} ${body.name}`, x, y + body.radius + 20);
+                    
+                    // Distance en UA pour les planètes
+                    if (key !== 'sun') {
+                        ctx.font = '10px Arial';
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                        ctx.fillText(`${body.realDistance} UA`, x, y + body.radius + 35);
+                    }
+                }
+            });
+            
+            // Restaurer le contexte
+            ctx.restore();
+            
+            // Mettre à jour le temps
+            if (isAnimating) {
+                time += animationSpeed;
+            }
+        }
+
+        function drawStars() {
+            ctx.fillStyle = 'white';
+            for (let i = 0; i < 200; i++) {
+                const x = (Math.sin(i * 43.758) * 43758.5453) % canvas.width;
+                const y = (Math.sin(i * 12.9898) * 43758.5453) % canvas.height;
+                const size = Math.random() * 2;
+                ctx.beginPath();
+                ctx.arc(Math.abs(x), Math.abs(y), size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // Initialisation
+        updateInfoPanel('sun');
+        document.getElementById('orbitBtn').classList.add('active');
+        document.getElementById('labelBtn').classList.add('active');
+        
+        // Boucle d'animation
+        function animate() {
+            render();
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'975c2152439f11a8',t:'MTc1NjMwMzU5My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
